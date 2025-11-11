@@ -1,0 +1,156 @@
+import React, { useState } from "react";
+
+function LoginForm() {
+  // ------------------------------
+  // 🧠 STATE MANAGEMENT
+  // ------------------------------
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [token, setToken] = useState("");
+  const [user, setUser] = useState(null);
+
+  // ------------------------------
+  // 🔐 HANDLE LOGIN
+  // ------------------------------
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    try {
+      const response = await fetch("http://localhost:3000/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || "Login failed");
+        return;
+      }
+
+      // Store JWT in localStorage
+      localStorage.setItem("token", data.token);
+      setToken(data.token);
+
+      // Decode payload (optional for display)
+      const payload = JSON.parse(atob(data.token.split(".")[1]));
+      setUser({ username: payload.username, role: payload.role });
+    } catch (err) {
+      console.error(err);
+      setError("Server error. Try again later.");
+    }
+  };
+
+  // ------------------------------
+  // 🚪 LOGOUT HANDLER
+  // ------------------------------
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    setToken("");
+    setUser(null);
+    setUsername("");
+    setPassword("");
+  };
+
+  // ------------------------------
+  // 🎨 UI
+  // ------------------------------
+  return (
+    <div style={styles.container}>
+      {!token ? (
+        <form onSubmit={handleSubmit} style={styles.form}>
+          <h2>🔐 Login</h2>
+
+          <input
+            type="text"
+            placeholder="Username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            style={styles.input}
+            required
+          />
+
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={styles.input}
+            required
+          />
+
+          <button type="submit" style={styles.button}>Login</button>
+
+          {error && <p style={styles.error}>{error}</p>}
+        </form>
+      ) : (
+        <div style={styles.dashboard}>
+          <h2>Welcome, {user?.username} 👋</h2>
+          <p>Role: <b>{user?.role}</b></p>
+          <button onClick={handleLogout} style={styles.logoutBtn}>Logout</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------
+// 💅 SIMPLE STYLES
+// ------------------------------
+const styles = {
+  container: {
+    fontFamily: "Arial, sans-serif",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    height: "100vh",
+    background: "#f5f6fa",
+  },
+  form: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "10px",
+    background: "#fff",
+    padding: "30px",
+    borderRadius: "8px",
+    boxShadow: "0 4px 8px rgba(0,0,0,0.1)",
+    width: "300px",
+  },
+  input: {
+    padding: "10px",
+    fontSize: "1rem",
+  },
+  button: {
+    padding: "10px",
+    background: "#007bff",
+    color: "#fff",
+    border: "none",
+    cursor: "pointer",
+    borderRadius: "5px",
+  },
+  error: {
+    color: "red",
+    fontSize: "0.9rem",
+  },
+  dashboard: {
+    background: "#fff",
+    padding: "30px",
+    borderRadius: "8px",
+    textAlign: "center",
+    boxShadow: "0 4px 8px rgba(0,0,0,0.1)",
+  },
+  logoutBtn: {
+    marginTop: "20px",
+    background: "#dc3545",
+    color: "#fff",
+    border: "none",
+    padding: "10px 20px",
+    cursor: "pointer",
+    borderRadius: "5px",
+  },
+};
+
+export default LoginForm;
