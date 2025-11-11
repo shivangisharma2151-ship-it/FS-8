@@ -1,0 +1,109 @@
+// =====================================
+// 🏗️ IMPORTS AND INITIAL SETUP
+// =====================================
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
+
+dotenv.config();
+const app = express();
+app.use(express.json());
+
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_key';
+
+// =====================================
+// 👥 MOCK USER DATABASE
+// =====================================
+const users = [
+  { id: 1, username: 'alice', password: 'pass123', role: 'admin' },
+  { id: 2, username: 'bob', password: 'pass123', role: 'moderator' },
+  { id: 3, username: 'charlie', password: 'pass123', role: 'user' },
+];
+
+// =====================================
+// 🔑 LOGIN ROUTE (Generate JWT)
+// =====================================
+app.post('/login', (req, res) => {
+  const { username, password } = req.body;
+
+  const user = users.find(
+    (u) => u.username === username && u.password === password
+  );
+
+  if (!user) {
+    return res.status(401).json({ message: 'Invalid credentials' });
+  }
+
+  // Payload contains username and role
+  const token = jwt.sign(
+    { id: user.id, username: user.username, role: user.role },
+    JWT_SECRET,
+    { expiresIn: '1h' }
+  );
+
+  res.json({ message: 'Login successful', token });
+});
+
+// =====================================
+// 🔐 JWT AUTHENTICATION MIDDLEWARE
+// =====================================
+function authenticate(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1]; // Expecting "Bearer <token>"
+
+  if (!token) {
+    return res.status(401).json({ message: 'Missing token' });
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch (err) {
+    return res.status(403).json({ message: 'Invalid or expired token' });
+  }
+}
+
+// =====================================
+// 🧩 ROLE AUTHORIZATION MIDDLEWARE
+// =====================================
+function authorize(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ message: 'Unauthorized' });
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Forbidden: Access denied' });
+    }
+
+    next();
+  };
+}
+
+// =====================================
+// 🚀 PROTECTED ROUTES
+// =====================================
+app.get('/public', (req, res) => {
+  res.send('🌍 This route is public.');
+});
+
+app.get('/user', authenticate, authorize('user', 'moderator', 'admin'), (req, res) => {
+  res.send(`👋 Hello ${req.user.username}, you can access user content.`);
+});
+
+app.get('/moderator', authenticate, authorize('moderator', 'admin'), (req, res) => {
+  res.send(`🛠️ Hello ${req.user.username}, you can access moderator tools.`);
+});
+
+app.get('/admin', authenticate, authorize('admin'), (req, res) => {
+  res.send(`👑 Hello ${req.user.username}, you have admin privileges.`);
+});
+
+// =====================================
+// ⚡ START SERVER
+// =====================================
+app.listen(PORT, () => {
+  console.log(`✅ RBAC + JWT server running on http://localhost:${PORT}`);
+  console.log('Try logging in first:');
+  console.log('  POST /login { "username": "alice", "password": "pass123" }');
+});
