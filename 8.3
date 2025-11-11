@@ -1,0 +1,84 @@
+// ================================
+// 🏗️ IMPORTS AND SETUP
+// ================================
+import express from 'express';
+
+const app = express();
+app.use(express.json());
+
+// ================================
+// 👥 MOCK USER DATABASE
+// ================================
+const users = [
+  { id: 1, username: 'alice', role: 'admin' },
+  { id: 2, username: 'bob', role: 'moderator' },
+  { id: 3, username: 'charlie', role: 'user' },
+];
+
+// ================================
+// 🔐 AUTHENTICATION MIDDLEWARE
+// (Simulates login using header "x-user")
+// ================================
+function authenticate(req, res, next) {
+  const username = req.headers['x-user'];
+  const user = users.find(u => u.username === username);
+
+  if (!user) {
+    return res.status(401).json({ message: 'Unauthorized: Invalid user' });
+  }
+
+  req.user = user;
+  next();
+}
+
+// ================================
+// 🧩 AUTHORIZATION (ROLE CHECK)
+// ================================
+function authorize(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ message: 'Unauthorized: No user' });
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Forbidden: Access denied' });
+    }
+
+    next();
+  };
+}
+
+// ================================
+// 🚀 ROUTES
+// ================================
+
+// Public route (no auth required)
+app.get('/public', (req, res) => {
+  res.send('🌍 This route is public.');
+});
+
+// Route for any logged-in user
+app.get('/user', authenticate, authorize('user', 'moderator', 'admin'), (req, res) => {
+  res.send(`👋 Hello ${req.user.username}, you can access user content.`);
+});
+
+// Route for moderators and admins
+app.get('/moderator', authenticate, authorize('moderator', 'admin'), (req, res) => {
+  res.send(`🛠️ Hello ${req.user.username}, you can access moderator tools.`);
+});
+
+// Route only for admins
+app.get('/admin', authenticate, authorize('admin'), (req, res) => {
+  res.send(`👑 Hello ${req.user.username}, you have admin privileges.`);
+});
+
+// ================================
+// ⚡ START SERVER
+// ================================
+app.listen(3000, () => {
+  console.log('✅ RBAC server running on http://localhost:3000');
+  console.log('Try with:');
+  console.log('  curl -H "x-user: alice" http://localhost:3000/admin');
+  console.log('  curl -H "x-user: bob" http://localhost:3000/moderator');
+  console.log('  curl -H "x-user: charlie" http://localhost:3000/user');
+});
